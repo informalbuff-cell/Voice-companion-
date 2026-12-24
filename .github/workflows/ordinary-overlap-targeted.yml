@@ -1,0 +1,43 @@
+name: Targeted public overlap pending-buffer and cleanup proof
+on:
+  push:
+    branches: [experiment/ordinary-overlap-beta-proof]
+    paths:
+      - 'tests/ordinary-overlap-targeted.run'
+permissions:
+  contents: read
+concurrency:
+  group: voice-browser-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/voice-ordinary-overlap-proof" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/voice-ordinary-overlap-browsers" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Real controller, seed schedule, retry/cancel and scope gates before assets
+        run: |
+          node --test tests/ordinary-overlap-beta.test.mjs tests/ordinary-overlap-scope.test.mjs
+          for f in docs/ordinary-overlap-beta/*.mjs docs/ordinary-overlap-beta/*.js tests/ordinary-overlap-*.mjs; do node --check "$f"; done
+          printf '%s  %s\n' 4479bbad00e1d88b434c846313ceac3e47b4fb96107e691546e78ea3d99f62f5 docs/conversation/vendor/wllama/wasm/wllama.wasm | sha256sum -c
+      - name: Exact deployed HTTPS route and stock runtime bytes before weights
+        run: node tests/ordinary-overlap-public-integrity.mjs
+      - name: Verify pinned public runtime and assets only (ephemeral)
+        run: python3 tests/browser-proof-download.py
+      - name: Install pinned Chromium headless shell
+        run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Actual public eligible reply, ID-bound pending stop, parity and cleanup
+        run: node tests/ordinary-overlap-targeted-public.mjs
+      - name: Erase all ephemeral public model and generated synthetic input
+        if: always()
+        run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
+# No user audio, private data, uploaded artifacts, paid API, production deployment, or persistent server.
