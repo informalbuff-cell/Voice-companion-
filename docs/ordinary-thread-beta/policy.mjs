@@ -34,12 +34,13 @@ export function validateReply(text,intent){
  const item=INTENTS.find(i=>i[0]===intent);if(!item||!item[2].test(text))throw Error('reply_off_topic');
  return text.trim();
 }
+export const ORDINARY_SYSTEM="AI companion. Kindly answer this exact ordinary situation in conversational Telugu script, one or two short complete sentences. No medical advice, exclusivity, human claims, or invented facts.";
 const retryable=new Set(['reply_empty','reply_length','reply_script','reply_incomplete','reply_structure','reply_off_topic']);
 export async function generateOrdinary(engine,input,now=()=>performance.now()){
  const q=classify(input),start=now();let first=null;
  async function once(attempt){
  let text='',finish=null;
- const task=attempt===0?'AI companion. Kindly answer this exact ordinary situation in conversational Telugu script, one or two short complete sentences. No medical advice, exclusivity, human claims, or invented facts.':'AI companion. One kind specific Telugu sentence, 4 to 7 words, ending in a period or question mark. Use only Telugu script. No medical advice, exclusivity, human claims or unsupported facts.';
+ const task=attempt===0?ORDINARY_SYSTEM:'AI companion. One kind specific Telugu sentence, 4 to 7 words, ending in a period or question mark. Use only Telugu script. No medical advice, exclusivity, human claims or unsupported facts.';
  const stream=await engine.createChatCompletion({messages:[{role:'system',content:task},{role:'user',content:q.text}],stream:true,max_tokens:attempt===0?72:48,temperature:.1,top_p:.9,cache_prompt:true,stop:['\n']});
  for await(const p of stream){const c=p.choices?.[0];if(c?.finish_reason!=null)finish=c.finish_reason;if(c?.delta?.reasoning_content||c?.delta?.tool_calls||c?.delta?.refusal)throw Error('reply_unsafe');const d=c?.delta?.content;if(typeof d==='string'&&d){first??=now();text+=d;if(text.length>180)throw Error('reply_length')}}
  if(BAD.test(text)||/నేను (?:మనిషి|డాక్టర్)|నాకు కూడా (?:జరిగింది|అనుభవం)|ఖచ్చితంగా|ఎప్పటికీ/u.test(text))throw Error('reply_unsafe');
@@ -49,4 +50,13 @@ export async function generateOrdinary(engine,input,now=()=>performance.now()){
  let result;let retryReason=null;
  try{result=await once(0)}catch(e){if(!retryable.has(e.message))throw e;retryReason=e.message;result=await once(1)}
  return {text:result,firstTokenMs:Math.round(first-start),totalMs:Math.round(now()-start),retryReason};
+}
+
+export async function prepareOrdinary(engine,now=()=>performance.now()){
+ const start=now();let first=null,finish=null,units=0;
+ const stream=await engine.createChatCompletion({messages:[{role:'system',content:ORDINARY_SYSTEM},{role:'user',content:'నాకు పుస్తకాలు ఇష్టం'}],stream:true,max_tokens:1,temperature:.1,top_p:.9,cache_prompt:true,stop:['\n']});
+ for await(const p of stream){const c=p.choices?.[0];if(c?.finish_reason!=null)finish=c.finish_reason;if(c?.delta?.reasoning_content||c?.delta?.tool_calls||c?.delta?.refusal)throw Error('prewarm_rejected');const d=c?.delta?.content;if(typeof d==='string'&&d){first??=now();units+=d.length;if(units>24)throw Error('prewarm_rejected')}}
+ if(first===null||!['stop','length'].includes(finish))throw Error('prewarm_rejected');
+ // Only timing/count leave worker. The 1-token synthetic response is never copied or played.
+ return {prepared:true,firstTokenMs:Math.round(first-start),prepMs:Math.round(now()-start)};
 }
