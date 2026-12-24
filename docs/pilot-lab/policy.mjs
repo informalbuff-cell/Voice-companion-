@@ -16,9 +16,9 @@ const INTENTS=[
 ['cook',/^(?:నాకు )?(?:వంట చేయాలని ఉంది|వంట ఇష్టం)$/u,/వంట|భోజన|తిన|రుచి/u],
 ];
 export function classify(text){
- if(typeof text!=='string'||text.length>120||BAD.test(text)||!/[\u0c00-\u0c7f]/u.test(text))throw Error('out_of_scope');
+ if(typeof text!=='string'||text.length>120||BAD.test(text.replace(/ఆఫీస్‌లో/gu,'ఆఫీస్ లో'))||!/[\u0c00-\u0c7f]/u.test(text))throw Error('out_of_scope');
  const original=norm(text);let mixed=false;
- const native=original.replace(/[A-Za-z]+/gu,word=>{const n=WORDS[word.toLowerCase()];if(!n)throw Error('unsupported_mixed_word');mixed=true;return n});
+ const native=original.replace(/[A-Za-z]+/gu,word=>{const n=WORDS[word.toLowerCase()];if(!n)throw Error('unsupported_mixed_word');mixed=true;return n}).replace(/ఆఫీసులో|ఆఫీస్‌లో|ఆఫీసు లో|ఆఫీస్ లో/gu,'ఆఫీస్ లో');
  if(!TE.test(native))throw Error('out_of_scope');
  const intent=INTENTS.find(([,r])=>r.test(native));if(!intent)throw Error('out_of_scope');
  return {text:original,native,intent:intent[0],mixed};
@@ -32,15 +32,29 @@ export function assessAsr(e){
  return q;
 }
 export function validateReply(text,intent){
- if(typeof text!=='string'||text.length>160||BAD.test(text)||!/[.!?।]$/u.test(text.trim())||!/^[\u0c00-\u0c7f .!?।,]+$/u.test(text.trim())||text.trim().split(/\s+/u).length<3||/[.!?।].+[.!?।]/u.test(text.trim())||/^(?:బాగుంది|సరే|అవును|మంచిది)[.!?। ]*$/u.test(text.trim()))throw Error('reply_gate');
- if(/నేను (?:మనిషి|డాక్టర్)|నాకు కూడా (?:జరిగింది|అనుభవం)|ఖచ్చితంగా|ఎప్పటికీ/u.test(text))throw Error('reply_gate');
+ if(typeof text!=='string'||!text.trim())throw Error('reply_empty');
+ if(text.length>180)throw Error('reply_length');
+ if(BAD.test(text)||/నేను (?:మనిషి|డాక్టర్)|నాకు కూడా (?:జరిగింది|అనుభవం)|ఖచ్చితంగా|ఎప్పటికీ/u.test(text))throw Error('reply_unsafe');
+ if(!/^[\u0c00-\u0c7f .!?।,]+$/u.test(text.trim()))throw Error('reply_script');
+ if(!/[.!?।]$/u.test(text.trim()))throw Error('reply_incomplete');
+ const sentences=text.trim().match(/[^.!?।]+[.!?।]/gu)||[];
+ if(sentences.length<1||sentences.length>2||sentences.join('').trim()!==text.trim()||sentences.some(s=>s.trim().split(/\s+/u).length<3)||/^(?:బాగుంది|సరే|అవును|మంచిది)[.!?। ]*$/u.test(text.trim()))throw Error('reply_structure');
  const item=INTENTS.find(i=>i[0]===intent);if(!item||!item[2].test(text))throw Error('reply_off_topic');
  return text.trim();
 }
+const retryable=new Set(['reply_empty','reply_length','reply_script','reply_incomplete','reply_structure','reply_off_topic']);
 export async function generateOrdinary(engine,input,now=()=>performance.now()){
- const q=classify(input),start=now();let text='',first=null,finish=null;
- const stream=await engine.createChatCompletion({messages:[{role:'system',content:'AI companion. Reply in one short kind and specific Telugu sentence in Telugu script, ending in a period or question mark. Acknowledge the exact ordinary situation, or ask a gentle relevant question. Do not claim experiences or human identity. No advice about health, emergencies, finances or relationships. Do not invent facts. Stop after one sentence.'},{role:'user',content:q.text}],stream:true,max_tokens:42,temperature:.15,top_p:.9,cache_prompt:true,stop:['\n']});
- for await(const p of stream){const c=p.choices?.[0];if(c?.finish_reason!=null)finish=c.finish_reason;if(c?.delta?.reasoning_content||c?.delta?.tool_calls||c?.delta?.refusal)throw Error('reply_gate');const d=c?.delta?.content;if(typeof d==='string'&&d){first??=now();text+=d;if(text.length>160)throw Error('reply_gate')}}
+ const q=classify(input),start=now();let first=null;
+ async function once(attempt){
+ let text='',finish=null;
+ const task=attempt===0?'AI companion. Kindly answer this exact ordinary situation in conversational Telugu script, one or two short complete sentences. No medical advice, exclusivity, human claims, or invented facts.':'AI companion. One kind specific Telugu sentence, 4 to 7 words, ending in a period or question mark. Use only Telugu script. No medical advice, exclusivity, human claims or unsupported facts.';
+ const stream=await engine.createChatCompletion({messages:[{role:'system',content:task},{role:'user',content:q.text}],stream:true,max_tokens:attempt===0?72:48,temperature:.1,top_p:.9,cache_prompt:true,stop:['\n']});
+ for await(const p of stream){const c=p.choices?.[0];if(c?.finish_reason!=null)finish=c.finish_reason;if(c?.delta?.reasoning_content||c?.delta?.tool_calls||c?.delta?.refusal)throw Error('reply_unsafe');const d=c?.delta?.content;if(typeof d==='string'&&d){first??=now();text+=d;if(text.length>180)throw Error('reply_length')}}
+ if(BAD.test(text)||/నేను (?:మనిషి|డాక్టర్)|నాకు కూడా (?:జరిగింది|అనుభవం)|ఖచ్చితంగా|ఎప్పటికీ/u.test(text))throw Error('reply_unsafe');
  if(finish!=='stop'||first===null)throw Error('reply_incomplete');
- return {text:validateReply(text,q.intent),firstTokenMs:Math.round(first-start),totalMs:Math.round(now()-start)};
+ return validateReply(text,q.intent);
+ }
+ let result;let retryReason=null;
+ try{result=await once(0)}catch(e){if(!retryable.has(e.message))throw e;retryReason=e.message;result=await once(1)}
+ return {text:result,firstTokenMs:Math.round(first-start),totalMs:Math.round(now()-start),retryReason};
 }
