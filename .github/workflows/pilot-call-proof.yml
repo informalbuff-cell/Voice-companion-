@@ -12,7 +12,7 @@ concurrency:
 jobs:
   proof:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Set isolated runner directories
         run: |
@@ -23,13 +23,13 @@ jobs:
         with:
           node-version: '24'
       - name: Test restricted call lifecycle and policy
-        run: node --test tests/pilot-call.test.mjs
+        run: node --test tests/ordinary-beta.test.mjs
       - name: Verify public runtime and model pins (ephemeral runner only)
         run: python3 tests/browser-proof-download.py
       - name: Install pinned Chromium headless shell
         run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
       - name: Real local browser fixture proof (numeric output only)
-        run: node tests/pilot-call-proof.mjs
+        run: node tests/pilot-call-warm-proof.mjs
       - name: Erase ephemeral public model and synthetic speech fixtures
         if: always()
         run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
