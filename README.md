@@ -21,3 +21,7 @@ The optional [ASR-only page](docs/asr/index.html) has a local model file picker,
 ## Fixed-fixture local LLM beta
 
 The experimental [local text lab](docs/conversation/index.html) uses exact integrity-verified public wllama 4.1.0 and hash-wasm 4.12.0 runtime assets, and a separately selected pinned local Dhīr GGUF file. It accepts only seven predefined ordinary synthetic phrases in Telugu, Hindi and English. No microphone, voice generation, arbitrary prompts, model weights, backend or external fallback. CI checks fixture gating, worker cancellation, hashing and actual WASM compilation/import; real browser model generation and safety remain unverified. Not a live companion.
+
+## Local single-phrase voice chain
+
+[Unified Telugu fixture lab](docs/unified/) requires three locally selected verified models and explicit microphone consent. It processes one ordinary fixed phrase only; no general conversation or true realtime claim. Native Telugu responses only, male/female TTS, local audio playback, cancellation and ratings-only feedback. No uploads, model files or user transcripts. Real browser proof is a separate bounded workflow.
