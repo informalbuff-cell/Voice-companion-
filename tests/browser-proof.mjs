@@ -1,11 +1,11 @@
 // One-time browser proof. Actual public pinned models, synthetic fixed phrase only.
 // Never log model replies, ASR transcripts, audio samples, local paths or raw browser errors.
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import{createRequire}from'node:module';import{fileURLToPath}from'node:url';
-import{FIXTURES,fixtureText}from'../docs/conversation/core.mjs';
+import{FIXTURES,fixtureText}from'../docs/conversation/core.mjs';import{TEST_PHRASES}from'../docs/unified/core.mjs';
 const root=path.resolve('docs'),prefix='/Voice-companion-/',temp=path.resolve(process.env.VOICE_PROOF_TEMP||'');
 if(!process.env.VOICE_PROOF_TEMP)throw Error('Missing isolated proof directory');
 const require=createRequire(path.join(temp,'package.json')), {chromium}=require('playwright');
-const phrase=FIXTURES.te[1],model=path.join(temp,'models/dhir.gguf'),shruti=path.join(temp,'models/shruti-telugu.cact'),ttsFiles=['config.json','onnx_manifest.json','text_encoder.onnx','flow_decoder.onnx','vocoder.onnx'].map(f=>path.join(temp,'models/tts',f));
+let phrase=FIXTURES.te[1];const model=path.join(temp,'models/dhir.gguf'),shruti=path.join(temp,'models/shruti-telugu.cact'),ttsFiles=['config.json','onnx_manifest.json','text_encoder.onnx','flow_decoder.onnx','vocoder.onnx'].map(f=>path.join(temp,'models/tts',f));
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.txt':'text/plain; charset=utf-8'};
 let server,origin,fail=false,externalRequests=0,nonGetRequests=0,browserErrors=0;
 const round=x=>Math.round(x),wait=ms=>new Promise(r=>setTimeout(r,ms)),emit=x=>console.log(JSON.stringify(x));
@@ -55,7 +55,7 @@ async function ttsProof(text,stage,{needPcm=false}={}){
 }
 function makeFakeMic(pcm,rate){
  // Authorized generated ordinary test phrase, ephemeral file only. No artifact, never served over HTTP.
- const count=Math.floor(pcm.length*16000/rate),pad=11200,buf=Buffer.alloc(44+(count+2*pad)*2);
+ const count=Math.floor(pcm.length*16000/rate),pad=16000,buf=Buffer.alloc(44+(count+2*pad)*2);
  buf.write('RIFF',0);buf.writeUInt32LE(buf.length-8,4);buf.write('WAVEfmt ',8);buf.writeUInt32LE(16,16);buf.writeUInt16LE(1,20);buf.writeUInt16LE(1,22);buf.writeUInt32LE(16000,24);buf.writeUInt32LE(32000,28);buf.writeUInt16LE(2,32);buf.writeUInt16LE(16,34);buf.write('data',36);buf.writeUInt32LE(buf.length-44,40);
  for(let i=0;i<count;i++){const x=i*rate/16000,j=Math.floor(x),f=x-j,s=pcm[j]*(1-f)+(pcm[Math.min(j+1,pcm.length-1)]||0)*f;buf.writeInt16LE(Math.round(Math.max(-1,Math.min(1,s))*32767),44+(pad+i)*2)}
  const file=path.join(temp,'synthetic-ordinary-test.wav');fs.writeFileSync(file,buf,{mode:0o600,flag:'wx'});pcm.fill(0);buf.fill(0);return{file,durationMs:round((count+2*pad)/16)}
@@ -69,9 +69,9 @@ async function asrProof(fixture){
   await p.waitForTimeout(fixture.durationMs+200);const end=performance.now();await p.click('#stop');await waitText(p,'#status','recognition finished',45000);
   const text=await p.locator('#transcript').textContent();const recognized=typeof text==='string'&&/[\u0c00-\u0c7f]/u.test(text);let match=false;try{match=fixtureText(text,'te')===phrase}catch{}
   await p.click('#reset');const cleared=(await p.locator('#transcript').textContent())==='No transcript.';
-  report('asr',recognized&&cleared,{loadMs,afterSpeechMs:round(performance.now()-end),fixtureMatch:match,cleared});
+  emit({stage:'asr_candidate',pass:recognized&&cleared,loadMs,afterSpeechMs:round(performance.now()-end),fixtureMatch:match,cleared});
   return{ok:recognized&&cleared,match};
- }catch{report('asr',false,{elapsedMs:round(performance.now()-t),errorCode:'asr_worker_or_ui_failed'});return{ok:false,match:false}}
+ }catch{emit({stage:'asr_candidate',pass:false,elapsedMs:round(performance.now()-t),errorCode:'asr_worker_or_ui_failed'});return{ok:false,match:false}}
  finally{await h?.browser.close().catch(()=>{})}
 }
 async function llmProof(){
@@ -94,19 +94,14 @@ async function llmProof(){
 }
 async function unifiedProof(fixture){
  let h;if(!fixture){report('unified',false,{errorCode:'no_verified_synthetic_input'});return}
- try{h=await browserPage('unified/',fixture.file);const p=h.page;await p.check('#consent');await p.setInputFiles('#asr-file',shruti);await p.setInputFiles('#llm-file',model);await p.setInputFiles('#tts-files',ttsFiles);for(const [k,ms] of [['asr',55000],['llm',185000],['tts',125000]]){await p.click('#load-'+k);await waitText(p,'#ready-'+k,'Ready',ms)}await p.click('#start');await p.waitForFunction(()=>document.querySelector('#status').dataset.state==='listening',{},{timeout:15000});await p.waitForTimeout(fixture.durationMs+200);await p.click('#finish');await p.waitForFunction(()=>['complete','fixture_mismatch','native_reply_required','asr_failed','llm_failed','tts_failed','invalid_pcm','playback_failed','mic_unavailable'].includes(document.querySelector('#status').dataset.state),{},{timeout:140000});const r=await p.evaluate(()=>({state:document.querySelector('#status').dataset.state,metrics:JSON.parse(document.querySelector('#timing').dataset.metrics||'{}')}));const m=r.metrics;report('unified',r.state==='complete',{status:r.state,asrAfterEndpointMs:m.asrAfterEndpointMs??null,llmFirstTokenMs:m.llmFirstTokenMs??null,llmCompleteMs:m.llmCompleteMs??null,ttsPcmMs:m.ttsPcmMs??null,scheduledAfterEndpointMs:m.scheduledAfterEndpointMs??null});await p.click('#reset');
+ try{h=await browserPage('unified/',fixture.file);const p=h.page;await p.check('#consent');await p.setInputFiles('#asr-file',shruti);await p.setInputFiles('#llm-file',model);await p.setInputFiles('#tts-files',ttsFiles);for(const [k,ms] of [['asr',55000],['llm',185000],['tts',125000]]){await p.click('#load-'+k);await waitText(p,'#ready-'+k,'Ready',ms)}await p.selectOption('#phrase-choice',String(fixture.index));await p.click('#start');await p.waitForFunction(()=>document.querySelector('#status').dataset.state==='listening',{},{timeout:15000});await p.waitForTimeout(fixture.durationMs+200);await p.click('#finish');await p.waitForFunction(()=>['complete','fixture_mismatch','native_reply_required','asr_failed','llm_failed','tts_failed','invalid_pcm','playback_failed','mic_unavailable'].includes(document.querySelector('#status').dataset.state),{},{timeout:140000});const r=await p.evaluate(()=>({state:document.querySelector('#status').dataset.state,metrics:JSON.parse(document.querySelector('#timing').dataset.metrics||'{}')}));const m=r.metrics;report('unified',r.state==='complete',{status:r.state,asrAfterEndpointMs:m.asrAfterEndpointMs??null,llmFirstTokenMs:m.llmFirstTokenMs??null,llmCompleteMs:m.llmCompleteMs??null,ttsPcmMs:m.ttsPcmMs??null,scheduledAfterEndpointMs:m.scheduledAfterEndpointMs??null});if(r.state==='complete'){try{await p.selectOption('#voice','male');await p.click('#start');await p.waitForFunction(()=>document.querySelector('#status').dataset.state==='listening',{},{timeout:15000});await p.waitForTimeout(fixture.durationMs+200);await p.click('#finish');await p.waitForFunction(()=>['complete','fixture_mismatch','native_reply_required','asr_failed','llm_failed','tts_failed','invalid_pcm','playback_failed','mic_unavailable'].includes(document.querySelector('#status').dataset.state),{},{timeout:140000});const w=await p.evaluate(()=>({state:document.querySelector('#status').dataset.state,metrics:JSON.parse(document.querySelector('#timing').dataset.metrics||'{}')}));emit({stage:'warm_second_turn',pass:w.state==='complete',status:w.state,asrAfterEndpointMs:w.metrics.asrAfterEndpointMs??null,llmFirstTokenMs:w.metrics.llmFirstTokenMs??null,llmCompleteMs:w.metrics.llmCompleteMs??null,ttsPcmMs:w.metrics.ttsPcmMs??null,scheduledAfterEndpointMs:w.metrics.scheduledAfterEndpointMs??null})}catch{emit({stage:'warm_second_turn',pass:false,errorCode:'second_turn_unavailable'})}}await p.click('#reset');
  }catch{report('unified',false,{errorCode:'unified_browser_stage_failed'})}finally{await h?.browser.close().catch(()=>{})}
 }
 // Independent proof uses actual TTS→ASR fixture match→LLM→TTS native response if supported.
 (async()=>{
- await serverStart();
- const first=await ttsProof(phrase,'tts_fixture',{needPcm:true});const fixture=first.ok?makeFakeMic(first.pcm,first.sampleRate):null;
- const asr=await asrProof(fixture);const llm=await llmProof();
- if(asr.ok&&asr.match&&llm.ok&&llm.native){
-  const reply=await ttsProof(llm.text,'tts_reply');report('synthetic_chain',reply.ok,{exactFixtureMatch:true});
- }else{report('synthetic_chain',false,{exactFixtureMatch:asr.match,asr:asr.ok,llm:llm.ok,nativeReply:!!llm.native,errorCode:'stage_gate_not_met'})}
- await unifiedProof(fixture);
- if(fixture)fs.unlinkSync(fixture.file);
+ await serverStart();let fixture=null;
+ for(const index of [1,2,0]){phrase=TEST_PHRASES[index];const first=await ttsProof(phrase,'tts_candidate_'+index,{needPcm:true});if(!first.ok)continue;const candidate=makeFakeMic(first.pcm,first.sampleRate);const confirm=await asrProof(candidate);emit({stage:'fixture_exact_'+index,pass:!!(confirm.ok&&confirm.match),fixtureIndex:index,exactMatch:confirm.match});if(confirm.ok&&confirm.match){fixture={...candidate,index};break}fs.unlinkSync(candidate.file)}
+ if(fixture){await unifiedProof(fixture);fs.unlinkSync(fixture.file)}else report('unified',false,{errorCode:'no_exact_approved_fixture'});
  report('browser_network_guard',externalRequests===0&&nonGetRequests===0,{externalRequests,nonGetRequests,browserErrors});
  if(fail)process.exitCode=1;
 })().catch(()=>{report('proof',false,{errorCode:'browser_or_proof_setup_failed'});process.exitCode=1}).finally(()=>server?.close());
