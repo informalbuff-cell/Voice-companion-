@@ -1,0 +1,16 @@
+node_modules/
+.env*
+*.wav
+*.mp3
+*.mp4
+*.gguf
+*.onnx
+*.cact
+*.pem
+*.key
+
+# Local speech experimental assets remain outside the repository
+experiments/local-asr/needle/needle.js
+experiments/local-asr/needle/needle.wasm
+*.bin
+*.jsonl
