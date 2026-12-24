@@ -29,7 +29,7 @@ jobs:
       - name: Install pinned Chromium headless shell
         run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
       - name: Real local browser fixture proof (numeric output only)
-        run: node tests/ordinary-thread-proof.mjs
+        run: node tests/ordinary-thread-public-proof.mjs
       - name: Erase ephemeral public model and synthetic speech fixtures
         if: always()
         run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
