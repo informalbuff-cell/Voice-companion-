@@ -14,10 +14,11 @@ jobs:
   proof:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      VOICE_PROOF_TEMP: ${{ runner.temp }}/voice-proof
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/voice-proof-browsers
     steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/voice-proof" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/voice-proof-browsers" >> "$GITHUB_ENV"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
