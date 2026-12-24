@@ -1,0 +1,43 @@
+name: Scoped stock speed lab ownership regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/thread-lab]
+    paths:
+      - 'tests/thread-lab-ownership.run'
+permissions:
+  contents: read
+concurrency:
+  group: voice-thread-lab-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/voice-thread-lab-proof" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/voice-thread-lab-browsers" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Scope and quality policies; original unmodified WASM hash
+        run: |
+          node --test tests/thread-lab.test.mjs
+          node --check tests/thread-lab-proof.mjs
+          for f in docs/thread-lab/*.mjs docs/thread-lab/isolation-sw.js; do node --check "$f"; done
+          printf '%s  %s\n' 4479bbad00e1d88b434c846313ceac3e47b4fb96107e691546e78ea3d99f62f5 docs/conversation/vendor/wllama/wasm/wllama.wasm | sha256sum -c
+      - name: Exact pinned browser packages only
+        run: python3 tests/thread-lab-setup.py --packages-only
+      - name: Install pinned Chromium headless shell
+        run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Real weight-free browser scope, enable, sibling and revoke proof
+        run: node tests/thread-lab-proof.mjs --scope-only
+      - name: Erase ephemeral browser
+        if: always()
+        run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
+# No live public hosting, private input, account secrets, audio artifacts, or publication.

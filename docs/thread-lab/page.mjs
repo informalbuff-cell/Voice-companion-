@@ -1,17 +1,17 @@
 import{isolatedReady,routeRegistration,enableIsolation,revokeIsolation}from'./isolation.mjs';import{LabClient}from'./client.mjs';import{TtsClient}from'../unified/tts-client.mjs';import{PcmPlayback}from'../unified/playback.mjs';import{verifiedCached}from'../prep/core.mjs';import{runPaired}from'./compare.mjs';
-const $=id=>document.getElementById(id);let registered=false,checking=true,busy=false,epoch=0,worker=null,tts=null,pb=null,cacheCtl=null,latest=null;
+const $=id=>document.getElementById(id);let registered=false,blocked=false,checking=true,busy=false,epoch=0,worker=null,tts=null,pb=null,cacheCtl=null,latest=null;
 const consent=()=>$('consent').checked,ready=()=>{try{return isolatedReady(navigator,location.href,crossOriginIsolated,typeof SharedArrayBuffer==='function')}catch{return false}};
 const alive=e=>epoch===e&&busy&&consent()&&ready()&&!document.hidden;
 function render(){
- const isolated=ready();$('enable').disabled=checking||busy||!consent()||registered||isolated||!navigator.serviceWorker||navigator.hardwareConcurrency<2;
+ const isolated=ready();$('enable').disabled=checking||blocked||busy||!consent()||registered||isolated||!navigator.serviceWorker||navigator.hardwareConcurrency<2;
  $('reload').disabled=checking||busy||!registered||isolated;
  $('revoke').disabled=checking||!registered;
  $('run-local').disabled=checking||busy||!consent()||!isolated||$('llm-file').files.length!==1||$('tts-files').files.length!==5;
  $('run-cached').disabled=checking||busy||!consent()||!isolated||!navigator.storage?.getDirectory||!navigator.locks;
  $('llm-file').disabled=busy;$('tts-files').disabled=busy;$('cancel').disabled=!busy;
- $('isolation-state').textContent=checking?'Checking device…':isolated?'Isolation ready. Two-thread path may be tested.':registered?'Isolation installed. Reload this lab before testing.':'Isolation off. Normal voice app is unchanged.';
+ $('isolation-state').textContent=checking?'Checking device…':blocked?'Another service worker or browser restriction blocks this lab. No change was made.':isolated?'Isolation ready. Two-thread path may be tested.':registered?'Isolation installed. Reload this lab before testing.':'Isolation off. Normal voice app is unchanged.';
 }
-async function registrationState(){checking=true;render();try{registered=!!await routeRegistration(navigator,location.href)}catch{registered=false;$('run-status').textContent='This browser cannot establish a narrow lab scope. No change was made.'}finally{checking=false;render()}}
+async function registrationState(){checking=true;render();try{registered=!!await routeRegistration(navigator,location.href);blocked=false}catch{registered=false;blocked=true;$('run-status').textContent='This browser cannot establish a narrow lab scope. No change was made.'}finally{checking=false;render()}}
 function clearResult(){latest=null;$('result').replaceChildren(document.createTextNode('Run the comparison to measure your device.'));delete $('result').dataset.metrics}
 function dispose({clear=true,message=null}={}){epoch++;busy=false;cacheCtl?.abort();cacheCtl=null;worker?.stop();worker=null;tts?.dispose();tts=null;pb?.cancel();pb=null;$('llm-file').value='';$('tts-files').value='';if(clear)clearResult();if(message)$('run-status').textContent=message;render()}
 function showResult(r){
