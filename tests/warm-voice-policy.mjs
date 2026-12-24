@@ -1,4 +1,4 @@
-import{POLICIES}from './llm-ab-policy.mjs';const {ordinarySentence}=await import(import.meta.url.startsWith('file:')?'../docs/conversation/ordinary.mjs':'../conversation/ordinary.mjs');
+import{POLICIES}from './llm-ab-policy.mjs';import {ordinarySentence} from '../docs/conversation/ordinary.mjs';
 export const HOLDOUT='నేను ఈ రోజు పుస్తకం చదివాను',PREWARM='నాకు ఈ రోజు సెలవు';
 const SYSTEM=POLICIES.concise.system;
 export async function fixedResponse(engine,mode,emit=()=>{},now=()=>performance.now()){
