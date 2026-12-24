@@ -12,8 +12,24 @@
     },
     "ort-wasm-simd-threaded.wasm": {
       "bytes": 14848852,
-      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+      "hosted_as": [
+        {
+          "name": "ort-wasm-simd-threaded.wasm.part-0",
+          "bytes": 7424426,
+          "sha256": "c384617c81784e1002b0fce53b05c5b903597064a1e6fecbc8214870836a3abb",
+          "git_sha": "bf6967719becc900a813a9021ec937d6a5855579"
+        },
+        {
+          "name": "ort-wasm-simd-threaded.wasm.part-1",
+          "bytes": 7424426,
+          "sha256": "dcb88fdfae350637b98b0063ffce516b59f803cc42193dec7d2ab9b3ed5ff271",
+          "git_sha": "5c50ee13616803d77653e394801f287dedfed2b9"
+        }
+      ],
+      "combined_sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
     }
   },
-  "notice_source": "https://github.com/microsoft/onnxruntime/tree/v1.31.1"
+  "notice_source": "https://github.com/microsoft/onnxruntime/tree/v1.31.1",
+  "packaging": "Two byte-exact binary parts solely to meet upload transport size; combined size and SHA256 verified in RAM before instantiation. No model weights."
 }

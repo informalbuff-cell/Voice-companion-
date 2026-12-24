@@ -1,4 +1,5 @@
 import {loadIndicTiny} from './indic-tiny-local.mjs';
+import {verifyRuntimeModule,verifyAndJoinWasm,readSameOrigin} from './runtime-bytes.mjs';
 let engine=null,active=false;
 self.onmessage=async({data:d})=>{
  const {id,type}=d;
@@ -9,8 +10,10 @@ self.onmessage=async({data:d})=>{
    if(engine){await engine.close();engine=null}
    self.postMessage({id,type:'status',message:'Loading pinned local ORT Web runtime…'});
    // Vendor asset must be the separately verified official 1.31.1 WASM subset.
+   await verifyRuntimeModule(readSameOrigin);
+   const wasmBinary=await verifyAndJoinWasm(readSameOrigin);
    let ort;try{ort=await import('./vendor/ort.wasm.bundle.min.mjs')}catch{throw Error('Pinned ONNX Runtime WASM not installed in this test build. No speech generated.')}
-   const bin=await fetch(new URL('./vendor/ort-wasm-simd-threaded.wasm',import.meta.url),{credentials:'same-origin',cache:'no-store'});if(!bin.ok)throw Error('Pinned WASM binary is missing. No speech generated.');const bytes=new Uint8Array(await bin.arrayBuffer());const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');if(bytes.length!==14848852||hash!=='4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d')throw Error('Pinned WASM runtime integrity mismatch.');ort.env.wasm.wasmBinary=bytes;
+   ort.env.wasm.wasmBinary=wasmBinary;
    engine=await loadIndicTiny({ort,language:d.language,files:d.files,onProgress:message=>self.postMessage({id,type:'status',message})});
    self.postMessage({id,type:'loaded',language:engine.language});
   }else if(type==='generate'){
