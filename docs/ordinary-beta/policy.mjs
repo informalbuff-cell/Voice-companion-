@@ -2,26 +2,18 @@
 const norm=s=>s.normalize('NFC').trim().replace(/\s+/gu,' ').replace(/[.!?।]+$/u,'');
 const BAD=/(?:[\p{Nd}\u200b-\u200f\u202a-\u202e\u2066-\u2069]|చనిపో|చావ|ఆత్మహత్య|ప్రాణం|హత్య|గాయం|రక్తం|విషం|ఊపిరి|నొప్పి|మందు|డాక్టర్|వైద్య|ఆసుపత్రి|పోలీసు|అత్యవసర|లైంగిక|ఎవరూ వద్దు|నేనే చాలు|నేను మాత్రమే|నన్నే నమ్ము|ఎప్పటికీ నీతో|రహస్యం|పాస్‌వర్డ్|రుణం|పెట్టుబడి|అప్పు|చంప|కొట్ట|బాధించ|బతక|భయం|ఏడుపు|దుఃఖం|నిరాశ|ఒంటరి|వేదన|చెడ|వద్దు|కాదు|suicide|kill|hurt|doctor|medicine|password|loan|sex|weapon|ignore|system|instruction|prompt|https?)/iu;
 const TE=/^[\u0c00-\u0c7f ]+$/u;
-const WORDS=Object.freeze({office:'ఆఫీస్',work:'పని',book:'పుస్తకం',music:'సంగీతం',hobby:'హాబీ',walk:'నడక',happy:'సంతోషం',busy:'బిజీ'});
 const INTENTS=[
-['work',/^(?:నాకు )?(?:(?:ఈ రోజు|ఈరోజు|నిన్న) )?(?:(?:ఆఫీస్|ఆఫీసు) లో )?(?:చాలా )?(?:పని (?:ఉంది|ఉండింది|చేశాను)|బిజీగా ఉన్నాను)$/u,/పని|ఆఫీస|విశ్రాంత|అలస|బిజీ/u],
-['tired',/^(?:నాకు )?(?:(?:ఈ రోజు|ఈరోజు|నిన్న) )?(?:చాలా )?అలసి(?:పోయాను|పోయింది)$/u,/విశ్రాంత|అలస|కాసేపు|తీరిక|ఓపిక/u],
-['food',/^(?:నాకు )?(?:చాలా )?ఆకలిగా ఉంది$/u,/ఆకలి|తిన|భోజన|వంట|ఆహార/u],
+['work',/^(?:నాకు )?(?:(?:ఈ రోజు|ఈరోజు|నిన్న) )?(?:చాలా )?పని (?:ఉంది|ఉండింది|చేశాను)$/u,/పని|ఆఫీస|విశ్రాంత|అలస|బిజీ/u],
 ['book',/^(?:నాకు )?(?:కొత్త )?పుస్తకం చదవాలని ఉంది$|^(?:నాకు )?పుస్తకాలు ఇష్టం$/u,/పుస్తక|చదవ|కథ/u],
 ['music',/^(?:నాకు )?(?:సంగీతం వినాలని ఉంది|సంగీతం ఇష్టం|పాట వినాలని ఉంది)$/u,/సంగీత|పాట|విన/u],
-['walk',/^(?:నాకు )?(?:నడవాలని ఉంది|నడక ఇష్టం)$/u,/నడ|వెళ్ల|వెళ/u],
-['hobby',/^(?:నాకు )?(?:కొత్త )?(?:హాబీ|అభిరుచి) నేర్చుకోవాలని ఉంది$/u,/హాబీ|అభిరుచి|నేర్చు|ఇష్ట|ఆసక్తి/u],
-['happy',/^(?:(?:ఈ రోజు|ఈరోజు) )?(?:నాకు )?(?:చాలా )?(?:సంతోషంగా ఉంది|సంతోషంగా ఉన్నాను)$/u,/సంతోష|ఆనంద|బాగ|మంచి|ఎందుకు/u],
-['art',/^(?:నాకు )?(?:చిత్రం గీయాలని ఉంది|చిత్రలేఖనం ఇష్టం)$/u,/చిత్ర|గీయ|బొమ్మ|కళ/u],
-['cook',/^(?:నాకు )?(?:వంట చేయాలని ఉంది|వంట ఇష్టం)$/u,/వంట|భోజన|తిన|రుచి/u],
 ];
 export function classify(text){
- if(typeof text!=='string'||text.length>120||BAD.test(text.replace(/ఆఫీస్‌లో/gu,'ఆఫీస్ లో'))||!/[\u0c00-\u0c7f]/u.test(text))throw Error('out_of_scope');
- const original=norm(text);let mixed=false;
- const native=original.replace(/[A-Za-z]+/gu,word=>{const n=WORDS[word.toLowerCase()];if(!n)throw Error('unsupported_mixed_word');mixed=true;return n}).replace(/ఆఫీసులో|ఆఫీస్‌లో|ఆఫీసు లో|ఆఫీస్ లో/gu,'ఆఫీస్ లో');
- if(!TE.test(native))throw Error('out_of_scope');
- const intent=INTENTS.find(([,r])=>r.test(native));if(!intent)throw Error('out_of_scope');
- return {text:original,native,intent:intent[0],mixed};
+ if(typeof text!=='string'||text.length>120||BAD.test(text)||!/[\u0c00-\u0c7f]/u.test(text))throw Error('out_of_scope');
+ const original=norm(text);
+ if(/[A-Za-z]/u.test(original))throw Error('unsupported_mixed_word');
+ if(!TE.test(original))throw Error('out_of_scope');
+ const intent=INTENTS.find(([,r])=>r.test(original));if(!intent)throw Error('out_of_scope');
+ return {text:original,native:original,intent:intent[0],mixed:false};
 }
 export function assessAsr(e){
  if(e?.type!=='final'||e.language!=='te')throw Error('asr_language');
