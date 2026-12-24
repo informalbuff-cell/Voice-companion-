@@ -12,7 +12,7 @@ const round=x=>Math.round(x),wait=ms=>new Promise(r=>setTimeout(r,ms)),emit=x=>c
 function report(stage,pass,metrics={}){emit({stage,pass:!!pass,...metrics});if(!pass)fail=true;}
 function serverStart(){return new Promise((resolve,reject)=>{server=http.createServer((req,res)=>{
  try{const url=new URL(req.url,'http://localhost');if(req.method!=='GET'||!url.pathname.startsWith(prefix)){res.writeHead(404);res.end();return}
- const rel=decodeURIComponent(url.pathname.slice(prefix.length)),candidate=rel==='unified/'||rel==='unified/index.html'?'tests/gpu-fixture-index.html':rel==='unified/lab.mjs'?'tests/gpu-fixture-lab.mjs':null;let f=candidate?path.resolve(candidate):path.resolve(root,rel);if(!candidate&&!f.startsWith(root+path.sep)&&f!==root){res.writeHead(403);res.end();return}
+ let f=path.resolve(root,decodeURIComponent(url.pathname.slice(prefix.length)));if(!f.startsWith(root+path.sep)&&f!==root){res.writeHead(403);res.end();return}
  if(fs.existsSync(f)&&fs.statSync(f).isDirectory())f=path.join(f,'index.html');
  if(!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return}
  res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});fs.createReadStream(f).pipe(res)
