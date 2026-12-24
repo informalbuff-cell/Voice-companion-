@@ -1,0 +1,36 @@
+name: Bounded quality-first Telugu Qwen challenger
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/qwen-challenger.run'
+permissions:
+  contents: read
+concurrency:
+  group: voice-qwen-challenger-isolated
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/qwen-challenger" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/qwen-challenger-browser" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify exact public paired GGUF and runtime pins
+        run: python3 tests/qwen-challenger-download.py
+      - name: Install pinned Chromium headless shell
+        run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Same-run native Telugu quality and latency structural comparison
+        run: node tests/qwen-challenger-proof.mjs
+      - name: Erase temporary weights and runtime
+        if: always()
+        run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
+# No user content, audio, secrets, production switch, schedule, or model artifacts.
