@@ -1,0 +1,21 @@
+const $=id=>document.getElementById(id),pins={te:'https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu/tree/135ea08dcf0ecae4c6df164598e9cc1d3091fbc4',hi:'https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi/tree/0ec944736087f6815201c3efc6403e58b24ae091'},examples={te:'మీరు ఎలా ఉన్నారు?',hi:'आप कैसे हैं?'};
+let worker=null,id=0,busy=false,ready=false,pcm=null,rate=0,timer=null,ctx=null,source=null,currentOp=null;
+function render(){$('load').disabled=busy||!$('consent').checked||$('files').files.length!==5||document.hidden;$('generate').disabled=busy||!ready||!$('consent').checked||document.hidden;$('play').disabled=busy||!pcm||!$('consent').checked||document.hidden;$('lang').disabled=busy;$('files').disabled=busy}
+function stopPlayback(){if(source){try{source.stop()}catch{}source=null}if(ctx){try{Promise.resolve(ctx.close()).catch(()=>{})}catch{}ctx=null}}
+function clear(message='Stopped and cleared. Reload model to continue.'){id++;clearTimeout(timer);timer=null;worker?.terminate();worker=null;stopPlayback();pcm=null;rate=0;ready=false;busy=false;$('status').textContent=message;$('result').textContent='No generated audio.';render()}
+function launch(type,details){if(busy||!$('consent').checked||document.hidden)return;busy=true;currentOp=type;const mine=++id;stopPlayback();pcm=null;$('result').textContent='No generated audio.';render();try{
+ if(!worker){worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});worker.onerror=()=>clear('Local worker/runtime failed. No speech generated.');worker.onmessage=({data:d})=>{if(d.id!==id||document.hidden||!$('consent').checked)return;if(d.type==='status'){$('status').textContent=d.message;return}clearTimeout(timer);timer=null;busy=false;if(d.type==='loaded'){ready=true;$('status').textContent='Local model verified and loaded. Choose native text and voice.'}else if(d.type==='audio'){pcm=d.pcm;rate=d.sampleRate;const dur=pcm.length/rate;$('status').textContent='Actual generated speech ready.';$('result').textContent='Generated '+dur.toFixed(2)+' s in '+(d.wallMs/1000).toFixed(2)+' s on this device. Select Play to hear it.'}else if(d.type==='error'){if(currentOp==='load')ready=false;$('status').textContent=d.message;$('result').textContent='No generated audio.'}render()}}
+ if(type==='load')ready=false;
+ timer=setTimeout(()=>{if(id===mine)clear('Local operation timed out. Model worker stopped; no speech generated.')},120000);
+ worker.postMessage({id:mine,type,...details});
+ }catch(e){clear('Local runtime unavailable. No speech generated.')}
+}
+$('consent').onchange=()=>{if(!$('consent').checked)clear('Consent withdrawn.');else render()};
+$('lang').onchange=()=>{clear('Language changed. Select and load the other pinned model.');$('modelLink').href=pins[$('lang').value];$('files').value='';render()};
+$('files').onchange=()=>{if(ready)clear('File selection changed. Reload exact model.');render()};
+$('load').onclick=()=>launch('load',{language:$('lang').value,files:[...$('files').files]});
+$('generate').onclick=()=>{if(!ready)return;launch('generate',{text:$('text').value,voice:$('voice').value})};
+$('example').onclick=()=>$('text').value=examples[$('lang').value];
+$('clear').onclick=()=>clear();
+$('play').onclick=async()=>{if(!pcm||!$('consent').checked||document.hidden||busy)return;const mine=id;try{stopPlayback();const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)throw Error('Audio playback unavailable');const c=new Audio();ctx=c;let watch;try{await Promise.race([c.resume(),new Promise((_,reject)=>{watch=setTimeout(()=>reject(Error('Playback could not start')),8000)})])}finally{clearTimeout(watch)};if(id!==mine||ctx!==c||document.hidden||!$('consent').checked){await c.close().catch(()=>{});return}const b=c.createBuffer(1,pcm.length,rate);b.copyToChannel(pcm,0);source=c.createBufferSource();source.buffer=b;source.connect(c.destination);source.onended=()=>{if(ctx===c)stopPlayback()};source.start()}catch{stopPlayback();$('status').textContent='Playback unavailable in this browser. Generated audio is not simulated.'}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clear('Page hidden — local model and audio cleared.')});window.addEventListener('pagehide',()=>clear());render();

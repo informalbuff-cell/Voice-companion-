@@ -1,0 +1,19 @@
+{
+  "package": "onnxruntime-web",
+  "version": "1.31.1",
+  "license": "MIT",
+  "source": "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz",
+  "archive_integrity": "sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw==",
+  "archive_bytes": 34586352,
+  "assets": {
+    "ort.wasm.bundle.min.mjs": {
+      "bytes": 77024,
+      "sha256": "51bd7168175767324ab0acfcfc4ca94a096a3826e3ebac9ccc4f195eb865f8dd"
+    },
+    "ort-wasm-simd-threaded.wasm": {
+      "bytes": 14848852,
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+    }
+  },
+  "notice_source": "https://github.com/microsoft/onnxruntime/tree/v1.31.1"
+}
