@@ -13,3 +13,7 @@ Serve `docs/` over loopback for local testing or on a permitted HTTPS static hos
 ## Optional local ASR experiment
 
 See [experimental source-only local ASR adapter](experiments/local-asr/README.md). It is intentionally not wired into the public device lab, includes no weights/runtime binaries and does not upload audio. Browser performance and real speech quality are not proven.
+
+## Static local speech recognition beta
+
+The optional [ASR-only page](docs/asr/index.html) has a local model file picker, explicit microphone consent, bounded capture, local transcript display and clear/release controls. It includes the verified public Apache-2.0 WASM runtime, not model weights. Selecting the model never uploads it. The page sends neither audio nor text to a backend; it does not generate replies. Optional partial captions remain experimental and can be slower than endpoint recognition. Node tests exercise lifecycle and real WASM runtime initialization; real physical-browser performance is unverified. GitHub Pages deployment is not automatic.
