@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Voice Companion | Local speed lab</title><link rel="stylesheet" href="lab.css"></head><body><main>
+<header><a href="../">← Device lab</a><span>OPT-IN EXPERIMENT</span></header>
+<section class="hero"><div class="eyebrow">TELUGU VOICE · ON DEVICE</div><h1>Voice speed lab</h1><p>Hear the same three approved Telugu replies on the original CPU path and a two-thread path. No microphone, free conversation, cloud inference or new account.</p><div id="isolation-state" role="status">Checking device…</div></section>
+<section class="panel"><h2>1 · Enable isolated test</h2><p>Only this speed lab registers a temporary service worker to enable isolated browser threading. It does not cache prompts, audio or files, and does not change the normal voice app. Revoke it below.</p>
+<label class="check"><input id="consent" type="checkbox"> I am 18+ and agree to run the local fixed-phrase diagnostic.</label>
+<div class="actions"><button id="enable" disabled>Enable isolation</button><button id="reload" class="secondary" disabled>Reload isolated lab</button><button id="revoke" class="secondary" disabled>Revoke isolation</button></div>
+</section>
+<section class="panel"><h2>2 · Use verified model files</h2><p>Same exact Dhīr and Telugu Indic Tiny weights. About 1.38 GB of files; a desktop or strong device with at least 4 GB free RAM recommended. This test loads one language model at a time and may take a minute or more.</p>
+<a href="../prep/">Prepare approved models on Wi-Fi →</a>
+<details><summary>Or select local files manually</summary><label>Dhīr pinned GGUF<input id="llm-file" type="file" accept=".gguf"></label><label>Five Telugu TTS files<input id="tts-files" type="file" multiple accept=".json,.onnx"></label></details>
+<div class="actions"><button id="run-cached" disabled>Compare prepared models</button><button id="run-local" disabled>Compare selected files</button></div><button id="cancel" class="secondary" disabled>Stop &amp; unload</button>
+<div id="run-status" role="status" aria-live="polite">No models loaded.</div></section>
+<section class="panel"><h2>3 · Actual measured result</h2><p>The six fixed synthetic test replies are generated at runtime, with whole-reply native Telugu and safety gates before audio. The two-thread path must return identical validated text. No prerecorded reply, no filler audio.</p><div id="result" aria-live="polite">Run the comparison to measure your device.</div>
+<div class="note">A prior controlled desktop-browser native-instrumented test verified actual 1 and 2 LLM threads with 40.7% lower mean first scheduled audio. This page uses the unchanged official stock runtime, which exposes selected threaded path but not native thread count. Your device timing is measured separately; this is not a real-time calling or Android quality claim.</div></section>
+<footer>Microphone is not used. Model pack stays in the browser only if you prepared it. Stop unloads all model workers; revoke removes only this lab's registration. Use model preparation to clear the shared model files.</footer>
+</main><script type="module" src="page.mjs"></script></body></html>
