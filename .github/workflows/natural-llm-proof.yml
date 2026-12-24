@@ -1,0 +1,35 @@
+name: Bounded conversational-naturalness Telugu A-B
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/natural-llm-proof.run'
+permissions:
+  contents: read
+concurrency:
+  group: voice-browser-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/voice-proof" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/voice-proof-browsers" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify public runtime and model pins (ephemeral runner only)
+        run: python3 tests/natural-llm-download.py
+      - name: Install pinned Chromium headless shell
+        run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Fresh synthetic Telugu conversational-quality and latency proof (numeric only)
+        run: node tests/natural-llm-proof.mjs
+      - name: Erase ephemeral public model and synthetic speech fixtures
+        if: always()
+        run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
+# No secrets, model/audio artifacts, publishing, schedule, permanent server or private data.
