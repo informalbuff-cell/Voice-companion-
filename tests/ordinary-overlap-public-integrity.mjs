@@ -1,0 +1,6 @@
+// Read-only exact public HTTPS asset identity check. No model/audio data.
+import fs from'node:fs';import path from'node:path';import{createHash}from'node:crypto';
+const origin='https://informalbuff-cell.github.io/Voice-companion-/',root=path.resolve('docs');
+const paths=fs.readdirSync(path.join(root,'ordinary-overlap-beta')).map(x=>'ordinary-overlap-beta/'+x).concat('conversation/vendor/wllama/wasm/wllama.wasm');
+let matched=0;for(const rel of paths){const local=fs.readFileSync(path.join(root,rel)),r=await fetch(origin+rel,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});if(r.status!==200||r.url!==origin+rel||!r.body)throw Error('public_asset_unavailable');const reader=r.body.getReader(),h=createHash('sha256');let n=0;try{for(;;){const{done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>local.length)throw Error('public_asset_size');h.update(value)}}finally{reader.releaseLock()}if(n!==local.length||h.digest('hex')!==createHash('sha256').update(local).digest('hex'))throw Error('public_asset_hash_mismatch');matched++}
+console.log(JSON.stringify({stage:'public_https_exact_assets',pass:matched===13,matched,expected:13,stockWasmIncluded:true,modelWeightsDownloaded:false}));if(matched!==13)process.exitCode=1;
