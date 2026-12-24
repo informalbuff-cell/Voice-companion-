@@ -1,0 +1,33 @@
+name: nandi-native-once
+on:
+  push:
+    branches: [main]
+    paths: ['tests/nandi-native-once.marker']
+permissions:
+  contents: read
+concurrency:
+  group: nandi-native-isolated-one-shot
+  cancel-in-progress: false
+jobs:
+  native:
+    if: github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install reviewed runtime dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/nandi-venv"
+          "$RUNNER_TEMP/nandi-venv/bin/python" -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          "$RUNNER_TEMP/nandi-venv/bin/python" -m pip install --disable-pip-version-check transformers==5.4.0 tokenizers==0.22.2 safetensors==0.7.0
+      - name: Download exactly pinned model assets and verify hashes
+        run: '"$RUNNER_TEMP/nandi-venv/bin/python" -B tests/nandi-native-benchmark.py download "$RUNNER_TEMP/nandi-files"'
+      - name: Offline native CPU synthetic benchmark (no secrets, no network)
+        run: |
+          mkdir -p "$RUNNER_TEMP/nandi-home"
+          sudo -n unshare --net -- runuser -u "$(id -un)" -- env -i HOME="$RUNNER_TEMP/nandi-home" PATH="/usr/bin:/bin" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout 8m "$RUNNER_TEMP/nandi-venv/bin/python" -B "$GITHUB_WORKSPACE/tests/nandi-native-benchmark.py" offline "$RUNNER_TEMP/nandi-files"
