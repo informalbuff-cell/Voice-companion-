@@ -1,0 +1,40 @@
+name: One-shot full pinned browser model preparation proof
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/prep-full-proof.run'
+permissions:
+  contents: read
+concurrency:
+  group: voice-prep-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/voice-prep-full" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/voice-prep-full-browsers" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify pinned browser tooling only
+        run: |
+          python3 - <<'PY'
+          import runpy
+          m=runpy.run_path('tests/llm-proof-download.py')
+          m['ROOT'].mkdir(parents=True,exist_ok=True)
+          for item in m['PACKAGES'].items(): m['package'](item)
+          PY
+      - name: Install pinned Chromium headless shell
+        run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Full seven pinned model downloads and offline reuse in Chromium
+        run: node tests/prep-full-proof.mjs
+      - name: Remove ephemeral tooling and browser
+        if: always()
+        run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
