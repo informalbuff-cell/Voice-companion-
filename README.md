@@ -17,3 +17,7 @@ See [experimental source-only local ASR adapter](experiments/local-asr/README.md
 ## Static local speech recognition beta
 
 The optional [ASR-only page](docs/asr/index.html) has a local model file picker, explicit microphone consent, bounded capture, local transcript display and clear/release controls. It includes the verified public Apache-2.0 WASM runtime, not model weights. Selecting the model never uploads it. The page sends neither audio nor text to a backend; it does not generate replies. Optional partial captions remain experimental and can be slower than endpoint recognition. Node tests exercise lifecycle and real WASM runtime initialization; real physical-browser performance is unverified. GitHub Pages deployment is not automatic.
+
+## Fixed-fixture local LLM beta
+
+The experimental [local text lab](docs/conversation/index.html) uses exact integrity-verified public wllama 4.1.0 and hash-wasm 4.12.0 runtime assets, and a separately selected pinned local Dhīr GGUF file. It accepts only seven predefined ordinary synthetic phrases in Telugu, Hindi and English. No microphone, voice generation, arbitrary prompts, model weights, backend or external fallback. CI checks fixture gating, worker cancellation, hashing and actual WASM compilation/import; real browser model generation and safety remain unverified. Not a live companion.
