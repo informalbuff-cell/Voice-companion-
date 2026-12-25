@@ -28,7 +28,7 @@ jobs:
       - name: Install pinned Chromium
         run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
       - name: Actual browser proxy, phased load and same-size worker rejection
-        run: bash tests/device-phased-wrapper.sh
+        run: bash tests/device-phased-public-wrapper.sh
       - name: Erase ephemeral models and browser profile
         if: always()
         run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
