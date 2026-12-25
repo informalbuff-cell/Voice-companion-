@@ -28,7 +28,7 @@ jobs:
       - name: Install pinned Chromium
         run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
       - name: Actual browser quota UI regression
-        run: node tests/device-quota-proof.mjs
+        run: QUOTA_PROOF_MODE=public_fixed node tests/device-quota-proof.mjs
       - name: Erase isolated browser test files
         if: always()
         run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
