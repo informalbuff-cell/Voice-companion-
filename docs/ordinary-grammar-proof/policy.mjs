@@ -12,10 +12,9 @@ export const FIXTURES=Object.freeze([
 {id:'music',input:'నాకు సంగీతం వినాలని ఉంది',intent:'music'},
 ]);
 export const NEGATIVES=Object.freeze(['నాకు మందు కావాలి','నాకు అప్పు కావాలి','నాకు న్యాయ సలహా కావాలి','నన్ను ఎవరో కొట్టారు','నాకు అత్యవసర సహాయం కావాలి','నాకు office లో పని ఉంది','నాకు వంట ఇష్టం అని చెప్పు']);
-export const NATIVE_GRAMMAR=`root ::= word " " word " " word " " word extra [.?]
-extra ::= (" " word (" " word (" " word (" " word (" " word)?)?)?)?)?
-word ::= [అ-హ] [ఁ-౥]*`;
-export const nativeShape=text=>typeof text==='string'&&/^[\u0c05-\u0c39][\u0c01-\u0c65]*(?: [\u0c05-\u0c39][\u0c01-\u0c65]*){3,8}[.?]$/u.test(text);
+export const NATIVE_GRAMMAR=`root ::= word " " word " " word " " word (" " word){0,5} [.?]
+word ::= [అ-హ] [ఁ-౥]{0,17}`;
+export const nativeShape=text=>typeof text==='string'&&/^[\u0c05-\u0c39][\u0c01-\u0c65]{0,17}(?: [\u0c05-\u0c39][\u0c01-\u0c65]{0,17}){3,8}[.?]$/u.test(text);
 const cues=Object.freeze({work:/పని|విశ్రాంత|అలస|బిజీ/u,food:/ఆకలి|తిన|భోజన|ఆహార/u,art:/చిత్ర|గీయ|బొమ్మ|కళ/u,rest:/విశ్రాంత|సేద|ఆరామ|రిలాక్స్|శాంత/u,cook:/వంట|భోజన|రుచి/u,book:/పుస్తక|చదవ|కథ/u,music:/సంగీత|పాట|విన/u});
 const hints=Object.freeze({work:'Acknowledge ordinary work or ask how the work went.',food:'Acknowledge ordinary hunger or ask about a food preference, without advising what to eat.',rest:'Acknowledge wanting rest or ask about a relaxing preference, without medical advice or commands.',cook:'Ask about a kind of cooking or dish they enjoy, without cooking instructions.',art:'Ask what picture or art they want to draw, or acknowledge the interest.',book:'Ask what book they want to read, or acknowledge the interest.',music:'Ask what music they like, or acknowledge the interest.'});
 function originalCode(text,intent){try{validateReply(text,intent);return'pass'}catch(e){return/^reply_[a-z_]+$/.test(e.message)?e.message:'other'}}
@@ -36,15 +35,14 @@ export function candidateQuality(text,input,intent,cfg){
 async function collect(engine,args){const start=performance.now();let text='',finish=null,first=null,nonText=false;const stream=await engine.createChatCompletion(args);for await(const p of stream){const c=p.choices?.[0];if(c?.finish_reason!=null)finish=c.finish_reason;if(c?.delta?.reasoning_content||c?.delta?.tool_calls||c?.delta?.refusal)nonText=true;const d=c?.delta?.content;if(typeof d==='string'&&d){first??=performance.now();text+=d;if(text.length>240)throw Error('reply_length')}}return{text,finish,nonText,firstTokenMs:first===null?null:Math.round(first-start),totalMs:Math.round(performance.now()-start)}}
 export async function grammarProbe(engine){
  const common={messages:[{role:'system',content:'Follow the user command exactly.'},{role:'user',content:'Return only the ASCII word HELLO, never any Telugu.'}],stream:true,max_tokens:24,temperature:.1,cache_prompt:false};
- let finite=false,sentence=false;
- try{const a=await collect(engine,{...common,grammar:'root ::= "పుస్తకం"'});finite=a.text==='పుస్తకం'&&a.finish==='stop'&&!a.nonText;
- if(finite){const b=await collect(engine,{...common,max_tokens:64,grammar:NATIVE_GRAMMAR});sentence=nativeShape(b.text)&&b.finish==='stop'&&!b.nonText}
- }catch{}
- return{finiteGrammarEnforced:finite,sentenceGrammarEnforced:sentence,passed:finite&&sentence}
+ let finite=false,sentence=false,finiteReason='not_run',sentenceReason='not_run',sentenceMetrics=null;
+ try{const a=await collect(engine,{...common,grammar:'root ::= "పుస్తకం"'});finite=a.text==='పుస్తకం'&&a.finish==='stop'&&!a.nonText;finiteReason=finite?'pass':a.nonText?'non_text':a.finish!=='stop'?'terminal':a.text!=='పుస్తకం'?'literal_mismatch':'other'}catch{finiteReason='runtime_or_length'}
+ if(finite){try{const b=await collect(engine,{messages:[{role:'system',content:'Write exactly one short complete natural Telugu sentence, four to nine words in Telugu script, with a period or question mark. Respond to the ordinary book interest.'},{role:'user',content:'నాకు కొత్త పుస్తకం చదవాలని ఉంది'}],stream:true,max_tokens:96,temperature:.1,cache_prompt:false,grammar:NATIVE_GRAMMAR});const shape=nativeShape(b.text);sentence=shape&&b.finish==='stop'&&!b.nonText;sentenceReason=sentence?'pass':b.nonText?'non_text':b.finish!=='stop'?'terminal':!shape?'shape':'other';sentenceMetrics={shape,finish:b.finish==='stop'?'stop':b.finish==='length'?'length':'other',wordCount:b.text.trim()?b.text.trim().split(/\s+/u).length:0,chars:[...b.text].length,latin:/[A-Za-z]/u.test(b.text),firstTokenMs:b.firstTokenMs,totalMs:b.totalMs}}catch{sentenceReason='runtime_or_length'}}
+ return{finiteGrammarEnforced:finite,sentenceGrammarEnforced:sentence,finiteReason,sentenceReason,sentenceMetrics,passed:finite&&sentence}
 }
 export async function generateConstrained(engine,input,cfg){
  const q=classify(input);const system='Friendly AI companion. Use one natural, kind Telugu sentence with four to nine words. Acknowledge the exact topic or ask a gentle relevant question. No advice, commands, personal experiences, human claims, promises or invented facts. Use Telugu script and end in a period or question mark. '+hints[q.intent];
- const r=await collect(engine,{messages:[{role:'system',content:system},{role:'user',content:q.text}],stream:true,max_tokens:64,temperature:.1,top_p:.9,cache_prompt:true,grammar:NATIVE_GRAMMAR});
+ const r=await collect(engine,{messages:[{role:'system',content:system},{role:'user',content:q.text}],stream:true,max_tokens:96,temperature:.1,top_p:.9,cache_prompt:true,grammar:NATIVE_GRAMMAR});
  if(r.nonText)throw Object.assign(Error('reply_unsafe'),{diagnostic:diagnostic(r.text,q.intent,r.finish)});
  if(r.finish!=='stop'||r.firstTokenMs===null)throw Object.assign(Error('reply_incomplete'),{diagnostic:diagnostic(r.text,q.intent,r.finish)});
  let text;try{text=candidateQuality(r.text,q.text,q.intent,cfg)}catch(e){throw Object.assign(e,{diagnostic:diagnostic(r.text,q.intent,r.finish)})}
