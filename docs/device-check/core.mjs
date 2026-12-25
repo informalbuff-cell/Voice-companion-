@@ -21,8 +21,9 @@ export function decide(x){
  const missingBytes=MODEL_BYTES-cachedBytes,free=x.quota!==null&&x.usage!==null?Math.max(0,x.quota-x.usage):null;
  const preparation=x.opfs===true&&x.locks===true?(allSizeMatched?'size_matched':free===null?'quota_unknown':free>=missingBytes+MARGIN?'space_estimate_ok':'space_estimate_low'):'not_available';
  const ramHint=x.memoryGiB===null?'unknown':x.memoryGiB<=2?'high_risk':x.memoryGiB<=4?'caution':'moderate';
- const ordinaryCandidate=core&&x.micPermission!=='denied'&&ramHint!=='high_risk';
- return{core,missingBytes,cachedBytes,allSizeMatched,freeEstimate:free,preparation,ramHint,ordinaryCandidate,threadCandidate:ordinaryCandidate&&x.serviceWorker===true&&x.cores!==null&&x.cores>=2};
+ const storageHold=!allSizeMatched&&free!==null&&free<missingBytes+MARGIN;
+ const ordinaryCandidate=core&&x.micPermission!=='denied'&&ramHint!=='high_risk'&&!storageHold;
+ return{core,missingBytes,cachedBytes,allSizeMatched,freeEstimate:free,preparation,ramHint,storageHold,ordinaryCandidate,threadCandidate:ordinaryCandidate&&x.serviceWorker===true&&x.cores!==null&&x.cores>=2};
 }
 export async function inspectDevice({nav=globalThis.navigator,win=globalThis,signal}={}){
  abort(signal);let quota=null,usage=null,micPermission='unknown',wasm=false,simd=false;

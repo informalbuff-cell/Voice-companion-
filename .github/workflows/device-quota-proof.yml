@@ -1,0 +1,35 @@
+name: Weight-free device quota recommendation regression
+on:
+  push:
+    branches: [experiment/device-quota-hold-fix]
+    paths: ['tests/device-quota-proof.marker']
+permissions:
+  contents: read
+concurrency:
+  group: voice-device-quota-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/voice-quota-proof" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/voice-quota-browsers" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Device quota decision regression
+        run: node --test tests/device-quota.test.mjs
+      - name: Verify pinned browser packages only, no model downloads
+        run: python3 tests/device-quota-download.py
+      - name: Install pinned Chromium
+        run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Actual browser quota UI regression
+        run: node tests/device-quota-proof.mjs
+      - name: Erase isolated browser test files
+        if: always()
+        run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
+# No model downloads, mic, user information, artifacts, paid APIs or deployment.
