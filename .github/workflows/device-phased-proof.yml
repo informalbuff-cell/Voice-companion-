@@ -1,0 +1,35 @@
+name: Isolated device readiness and staged prepared loading proof
+on:
+  push:
+    branches: [experiment/device-readiness-phased-load]
+    paths: ['tests/device-phased-proof.marker']
+permissions:
+  contents: read
+concurrency:
+  group: voice-device-phased-proof
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Set isolated runner directories
+        run: |
+          echo "VOICE_PROOF_TEMP=$RUNNER_TEMP/voice-proof" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/voice-proof-browsers" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test metadata-only readiness and scoped phased file locks
+        run: node --test tests/device-phased.test.mjs
+      - name: Verify pinned existing model and runtime assets
+        run: python3 tests/browser-proof-download.py
+      - name: Install pinned Chromium
+        run: node "$VOICE_PROOF_TEMP/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Actual browser proxy, phased load and same-size worker rejection
+        run: bash tests/device-phased-wrapper.sh
+      - name: Erase ephemeral models and browser profile
+        if: always()
+        run: rm -rf -- "$VOICE_PROOF_TEMP" "$PLAYWRIGHT_BROWSERS_PATH"
+# No user data, secrets, paid API, audio/model artifacts or publishing.
